@@ -2,6 +2,8 @@
 
 import csv
 import json
+import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -15,6 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from bees_algorithm.configs import TSP_OPTIMA
+from bees_algorithm.problem.tsp import SymmetricTSP
 from bees_algorithm.utils.load_data import load_data
 from logger import get_logger
 
@@ -22,6 +25,11 @@ logger = get_logger(__name__)
 
 DEFAULT_RESULTS_DIR = Path("bees_algorithm/results")
 DEFAULT_BERLIN52_PATH = Path("bees_algorithm/data/berlin52.tsp")
+DEFAULT_DATA_DIR = Path("bees_algorithm/data")
+REPORT_FIGURES_DIR = Path("ACIT4610_Group7_Final_Portfolio_2026/figures")
+TSP_INSTANCES = ["eil51", "berlin52", "st70", "eil76", "kroA100", "ch150"]
+CONT_FUNCTIONS = ["sphere", "rosenbrock", "rastrigin", "ackley"]
+SEEDS = list(range(45, 55))
 
 
 def _load_history_csv(history_path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -251,6 +259,452 @@ def plot_best_berlin52_route(
     return out_path
 
 
+def plot_tsp_operators_example(
+    results_dir: str | Path = DEFAULT_RESULTS_DIR,
+) -> Path:
+    """
+    Plot the 6-city illustrative example comparing the original crossing tour
+    (1, 2, 3, 4, 5, 6) against SWAP (breaks 4 edges) and REVERSE (breaks 2 edges
+    and uncrosses the tour) for i=2 (City 3) and j=5 (City 6).
+    Follows the same visual styling as plot_best_berlin52_route.
+    """
+    base = Path(results_dir) / "part_a_tsp"
+    coords: dict[int, tuple[float, float]] = {
+        1: (0.0, 2.0),
+        2: (2.0, 4.2),
+        3: (5.2, 0.2),
+        4: (8.2, 1.0),
+        5: (8.2, 3.2),
+        6: (5.2, 4.2),
+    }
+
+    def _tour_length(tour: list[int]) -> int:
+        total = 0
+        for k in range(len(tour)):
+            c1, c2 = tour[k], tour[(k + 1) % len(tour)]
+            dx = coords[c1][0] - coords[c2][0]
+            dy = coords[c1][1] - coords[c2][1]
+            total += int(np.floor(np.sqrt(dx * dx + dy * dy) + 0.5))
+        return total
+
+    def _edge_set(tour: list[int]) -> set[frozenset[int]]:
+        return {
+            frozenset((tour[k], tour[(k + 1) % len(tour)])) for k in range(len(tour))
+        }
+
+    orig_tour = [1, 2, 3, 4, 5, 6]
+    swap_tour = [1, 2, 6, 4, 5, 3]
+    rev_tour = [1, 2, 6, 5, 4, 3]
+    orig_edges = _edge_set(orig_tour)
+
+    panels = [
+        (
+            f"Original Tour: (1, 2, 3, 4, 5, 6)\n"
+            f"Crossing edges (2,3) & (6,1) | Length: {_tour_length(orig_tour)}",
+            orig_tour,
+            True,
+        ),
+        (
+            f"After SWAP (i=2, j=5): (1, 2, 6, 4, 5, 3)\n"
+            f"Breaks 4 edges, adds 4 red edges | Length: {_tour_length(swap_tour)}",
+            swap_tour,
+            False,
+        ),
+        (
+            f"After REVERSE (i=2, j=5): (1, 2, 6, 5, 4, 3)\n"
+            f"Breaks 2 edges, uncrosses tour | Length: {_tour_length(rev_tour)}",
+            rev_tour,
+            False,
+        ),
+    ]
+
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.9))
+
+    for ax, (title, tour, is_orig) in zip(axes, panels):
+        kept_labeled = False
+        new_labeled = False
+        cross_labeled = False
+
+        for k in range(len(tour)):
+            u, v = tour[k], tour[(k + 1) % len(tour)]
+            x_pair = [coords[u][0], coords[v][0]]
+            y_pair = [coords[u][1], coords[v][1]]
+            edge_key = frozenset((u, v))
+            is_return = k == len(tour) - 1
+
+            if is_orig:
+                is_crossing = edge_key in {frozenset((2, 3)), frozenset((6, 1))}
+                color = "#d62728" if is_crossing else "#1f77b4"
+                ls = "--" if is_return else "-"
+                lw = 2.2 if is_crossing else 1.7
+                lbl = None
+                if is_crossing and not cross_labeled:
+                    lbl = "Crossing edges: (2,3) & (6,1)"
+                    cross_labeled = True
+                elif not is_crossing and not kept_labeled:
+                    lbl = "Tour edges"
+                    kept_labeled = True
+            else:
+                is_preserved = edge_key in orig_edges
+                color = "#1f77b4" if is_preserved else "#d62728"
+                ls = "--" if is_return else "-"
+                lw = 1.7 if is_preserved else 2.2
+                lbl = None
+                if is_preserved and not kept_labeled:
+                    lbl = "Preserved edges"
+                    kept_labeled = True
+                elif not is_preserved and not new_labeled:
+                    lbl = "Newly replaced edges"
+                    new_labeled = True
+
+            ax.plot(
+                x_pair,
+                y_pair,
+                color=color,
+                linestyle=ls,
+                linewidth=lw,
+                zorder=2,
+                label=lbl,
+            )
+
+            mid_x = 0.5 * (x_pair[0] + x_pair[1])
+            mid_y = 0.5 * (y_pair[0] + y_pair[1])
+            dx = (x_pair[1] - x_pair[0]) * 0.14
+            dy = (y_pair[1] - y_pair[0]) * 0.14
+            ax.annotate(
+                "",
+                xy=(mid_x + dx * 0.5, mid_y + dy * 0.5),
+                xytext=(mid_x - dx * 0.5, mid_y - dy * 0.5),
+                arrowprops=dict(arrowstyle="->", color=color, lw=1.4),
+                zorder=3,
+            )
+
+        other_cities = [c for c in coords if c not in {1, 3, 6}]
+        ax.scatter(
+            [coords[c][0] for c in other_cities],
+            [coords[c][1] for c in other_cities],
+            c="#2b2b2b",
+            s=65,
+            zorder=4,
+            label="Cities (2, 4, 5)",
+        )
+        ax.scatter(
+            [coords[3][0], coords[6][0]],
+            [coords[3][1], coords[6][1]],
+            c="#1f77b4",
+            s=105,
+            edgecolors="black",
+            linewidths=0.9,
+            zorder=5,
+            label="Selected i=2 (City 3), j=5 (City 6)",
+        )
+        ax.scatter(
+            [coords[1][0]],
+            [coords[1][1]],
+            c="#ff7f0e",
+            marker="*",
+            s=220,
+            edgecolors="black",
+            linewidths=0.8,
+            zorder=6,
+            label="Start city (City 1)",
+        )
+
+        label_offsets = {
+            1: (0, 14),
+            2: (0, 11),
+            3: (0, -16),
+            4: (18, -10),
+            5: (18, 8),
+            6: (0, 11),
+        }
+        for c, (cx, cy) in coords.items():
+            ox, oy = label_offsets[c]
+            fc = "#fff3cd" if c == 1 else ("#cfe2f3" if c in {3, 6} else "#f7f7f7")
+            ec = "#ff7f0e" if c == 1 else ("#1f77b4" if c in {3, 6} else "#2b2b2b")
+            ax.annotate(
+                f"City {c}",
+                xy=(cx, cy),
+                xytext=(ox, oy),
+                textcoords="offset points",
+                ha="center",
+                fontsize=8.5,
+                fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc=fc, ec=ec, alpha=0.95),
+                zorder=7,
+            )
+
+        ax.set_title(title)
+        ax.set_xlabel("X Coordinate")
+        ax.set_ylabel("Y Coordinate")
+        ax.set_xlim(-1.2, 9.8)
+        ax.set_ylim(-0.7, 5.1)
+        ax.grid(True, linestyle=":", alpha=0.6)
+        ax.legend(
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.17),
+            ncol=2,
+            fontsize=8.0,
+            frameon=True,
+        )
+
+    fig.tight_layout(rect=(0.0, 0.08, 1.0, 1.0))
+
+    out_path = base / "figures" / "tsp_operators_example.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+
+    report_fig_path = REPORT_FIGURES_DIR / "ba_tsp" / "tsp_operators_example.png"
+    if report_fig_path.parent.exists():
+        fig.savefig(report_fig_path, dpi=300, bbox_inches="tight")
+
+    plt.close(fig)
+    logger.info(f"Saved TSP operators 6-city example plot: {out_path}")
+    return out_path
+
+
+def _count_improving_tsp_moves(
+    tsp_prob: SymmetricTSP, route: list[int], neighbourhood: str
+) -> int:
+    n_cities = len(route)
+    base_len = tsp_prob.evaluate(route)
+    improving = 0
+    for i in range(1, n_cities - 1):
+        for j in range(i + 1, n_cities):
+            if neighbourhood == "REVERSE":
+                cand = route[:i] + list(reversed(route[i : j + 1])) + route[j + 1 :]
+            else:
+                cand = route[:]
+                cand[i], cand[j] = cand[j], cand[i]
+            if tsp_prob.evaluate(cand) < base_len:
+                improving += 1
+    return improving
+
+
+def plot_tsp_scaling_and_regimes(
+    results_dir: str | Path = DEFAULT_RESULTS_DIR,
+    data_dir: str | Path = DEFAULT_DATA_DIR,
+) -> Path | None:
+    """
+    Plot TSP tour quality gap scaling (SWAP vs REVERSE) and the 2-opt local optimality
+    audit across the six TSPLIB instances, styled to match the BA plotting suite.
+    """
+    base = Path(results_dir) / "part_a_tsp"
+    runs_path = base / "raw" / "runs.csv"
+    hist_dir = base / "histories"
+    if not runs_path.exists():
+        logger.warning("TSP runs.csv not found; skipping TSP scaling and regimes plot.")
+        return None
+
+    with runs_path.open("r", newline="", encoding="utf-8") as f:
+        raw_rows = list(csv.DictReader(f))
+
+    grouped: dict[tuple[str, str], dict[int, dict[str, str]]] = {}
+    for r in raw_rows:
+        grouped.setdefault((r["instance"], r["neighbourhood"]), {})[int(r["seed"])] = r
+
+    rev_summary: list[dict[str, float | int | str]] = []
+    swp_summary: list[dict[str, float | int | str]] = []
+
+    for inst in TSP_INSTANCES:
+        tsp_file = Path(data_dir) / f"{inst}.tsp"
+        tsp_prob = SymmetricTSP(45, str(tsp_file), "REVERSE")
+        for neigh, target_list in [("REVERSE", rev_summary), ("SWAP", swp_summary)]:
+            ordered = [grouped[(inst, neigh)][s] for s in SEEDS]
+            cities = int(ordered[0]["cities"])
+            gaps = [float(r["gap_pct"]) for r in ordered]
+
+            hist_path = hist_dir / f"{inst}_{neigh}.csv"
+            last_imp_list: list[int] = []
+            if hist_path.exists():
+                with hist_path.open("r", newline="", encoding="utf-8") as hf:
+                    hist_rows = list(csv.DictReader(hf))
+                for s in SEEDS:
+                    vals = [float(hr[f"seed_{s}"]) for hr in hist_rows]
+                    fv = vals[-1]
+                    last_imp_list.append(
+                        next(idx + 1 for idx, v in enumerate(vals) if v <= fv)
+                    )
+
+            strict_local_opt = 0
+            if neigh == "REVERSE":
+                rem_moves = [
+                    _count_improving_tsp_moves(
+                        tsp_prob, json.loads(r["solution"]), neigh
+                    )
+                    for r in ordered
+                ]
+                strict_local_opt = sum(1 for m in rem_moves if m == 0)
+
+            target_list.append(
+                {
+                    "instance": inst,
+                    "cities": cities,
+                    "mean_gap_pct": statistics.mean(gaps),
+                    "std_gap_pct": statistics.stdev(gaps),
+                    "mean_last_improvement_eval": (
+                        statistics.mean(last_imp_list) if last_imp_list else 0.0
+                    ),
+                    "strict_local_optima_of_10": strict_local_opt,
+                }
+            )
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 5.2))
+    rng = np.random.default_rng(42)
+
+    x_pos = np.arange(len(TSP_INSTANCES))
+    x_labels = [f"{r['instance']}\n(n={r['cities']})" for r in rev_summary]
+
+    rev_means = [float(r["mean_gap_pct"]) for r in rev_summary]
+    swp_means = [float(r["mean_gap_pct"]) for r in swp_summary]
+    rev_std = [float(r["std_gap_pct"]) for r in rev_summary]
+    swp_std = [float(r["std_gap_pct"]) for r in swp_summary]
+
+    ax1.errorbar(
+        x_pos - 0.08,
+        swp_means,
+        yerr=swp_std,
+        fmt="s--",
+        color="#1f77b4",
+        linewidth=2.0,
+        markersize=6.5,
+        capsize=4,
+        label="SWAP (mean ± 1 std)",
+    )
+    ax1.errorbar(
+        x_pos + 0.08,
+        rev_means,
+        yerr=rev_std,
+        fmt="o-",
+        color="#d62728",
+        linewidth=2.0,
+        markersize=6.5,
+        capsize=4,
+        label="REVERSE (mean ± 1 std)",
+    )
+
+    for idx, inst in enumerate(TSP_INSTANCES):
+        for neigh, offset, col in [
+            ("SWAP", -0.08, "#1f77b4"),
+            ("REVERSE", 0.08, "#d62728"),
+        ]:
+            pts = [
+                float(r["gap_pct"])
+                for r in raw_rows
+                if r["instance"] == inst and r["neighbourhood"] == neigh
+            ]
+            jitter = rng.normal(0.0, 0.025, size=len(pts))
+            ax1.scatter(
+                np.full(len(pts), idx + offset) + jitter,
+                pts,
+                s=20,
+                alpha=0.45,
+                color=col,
+                zorder=2,
+            )
+
+    ax1.axvline(
+        4.5,
+        color="black",
+        linestyle=":",
+        linewidth=1.3,
+        label="Function limit boundary (n ≤ 100 vs. n = 150)",
+    )
+    ax1.set_xticks(x_pos)
+    ax1.set_xticklabels(x_labels)
+    ax1.set_ylabel("Final Optimality Gap (%)")
+    ax1.set_xlabel("TSPLIB Instance (ordered by city count n)")
+    ax1.set_title("Tour Quality Gap Scaling: SWAP vs. REVERSE (10 Runs)")
+    ax1.grid(True, linestyle=":", alpha=0.6)
+    ax1.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=2,
+        fontsize=8.0,
+        frameon=True,
+    )
+
+    strict_pct = [10.0 * int(r["strict_local_optima_of_10"]) for r in rev_summary]
+    last_eval_k = [
+        float(r["mean_last_improvement_eval"]) / 1000.0 for r in rev_summary
+    ]
+
+    bars = ax2.bar(
+        x_pos - 0.16,
+        strict_pct,
+        width=0.34,
+        color="#cfe2f3",
+        edgecolor="#1f77b4",
+        linewidth=1.3,
+        label="REVERSE at strict 2-opt local min (%)",
+    )
+    for bar, r in zip(bars, rev_summary):
+        ax2.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            bar.get_height() + 2.0,
+            f"{r['strict_local_optima_of_10']}/10",
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+            color="#1f77b4",
+            fontweight="bold",
+        )
+
+    ax2.set_ylim(0, 108)
+    ax2.set_xticks(x_pos)
+    ax2.set_xticklabels(x_labels)
+    ax2.set_ylabel("Runs at Strict 2-Opt Local Minimum (%)")
+    ax2.set_xlabel("TSPLIB Instance (ordered by city count n)")
+    ax2.grid(True, linestyle=":", alpha=0.6)
+
+    ax2_r = ax2.twinx()
+    ax2_r.plot(
+        x_pos + 0.16,
+        last_eval_k,
+        "o-",
+        color="#d62728",
+        linewidth=2.0,
+        markersize=6.5,
+        label="Mean last-improvement eval (×10³)",
+    )
+    ax2_r.axhline(
+        30.0,
+        linestyle="--",
+        color="black",
+        linewidth=1.3,
+        label="30,000 evaluation budget",
+    )
+    ax2_r.set_ylim(0, 33.5)
+    ax2_r.set_ylabel("Mean Last-Improvement Evaluation (×10³)")
+
+    lines1, labels1 = ax2.get_legend_handles_labels()
+    lines2, labels2 = ax2_r.get_legend_handles_labels()
+    ax2.legend(
+        lines1 + lines2,
+        labels1 + labels2,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=2,
+        fontsize=8.0,
+        frameon=True,
+    )
+    ax2.set_title("2-Opt Local Optimality vs. Evaluation Budget Ceiling")
+
+    fig.tight_layout(rect=(0.0, 0.08, 1.0, 1.0))
+
+    out_path = base / "figures" / "tsp_scaling_and_regimes.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+
+    report_fig_path = REPORT_FIGURES_DIR / "ba_tsp" / "tsp_scaling_and_regimes.png"
+    if report_fig_path.parent.exists():
+        fig.savefig(report_fig_path, dpi=300, bbox_inches="tight")
+
+    plt.close(fig)
+    logger.info(f"Saved TSP scaling and regimes plot: {out_path}")
+    return out_path
+
+
 def plot_rastrigin_d10_convergence(
     results_dir: str | Path = DEFAULT_RESULTS_DIR,
 ) -> Path | None:
@@ -403,6 +857,203 @@ def plot_d30_boxplots(
     return out_path
 
 
+def plot_continuous_mechanisms(
+    results_dir: str | Path = DEFAULT_RESULTS_DIR,
+) -> Path | None:
+    """
+    Plot the 3-panel mechanistic breakdown of Continuous Bees Algorithm performance:
+    (1) Rastrigin D=10 individual trajectories & post-20k abandonment drops,
+    (2) Rosenbrock D=30 coordinate-wave stall across the 30 decision variables, and
+    (3) Dimensionality scaling from D=10 to D=30 across the four SFU functions.
+    Styled to match the BA plotting suite.
+    """
+    base = Path(results_dir) / "part_b_continuous"
+    runs_path = base / "raw" / "runs.csv"
+    rast_path = base / "histories" / "rastrigin_D10.csv"
+    if not runs_path.exists() or not rast_path.exists():
+        logger.warning(
+            "Continuous runs.csv or rastrigin_D10.csv not found; skipping continuous mechanisms plot."
+        )
+        return None
+
+    with runs_path.open("r", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+
+    grouped: dict[tuple[str, int], list[dict[str, str]]] = {}
+    for r in rows:
+        grouped.setdefault((r["function"].lower(), int(r["dimension"])), []).append(r)
+    for k in grouped:
+        grouped[k].sort(key=lambda r: int(r["seed"]))
+
+    with rast_path.open("r", newline="", encoding="utf-8") as rf:
+        rast_rows = list(csv.DictReader(rf))
+
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.5, 4.8))
+
+    evals = np.arange(1, len(rast_rows) + 1)
+    step = 20
+    idx_sub = np.unique(
+        np.append(np.arange(0, len(rast_rows), step), len(rast_rows) - 1)
+    )
+    mat = np.array(
+        [[float(rast_rows[i][f"seed_{s}"]) for i in idx_sub] for s in SEEDS],
+        dtype=float,
+    )
+
+    for k_idx, s in enumerate(SEEDS):
+        dropped = (
+            float(rast_rows[18999][f"seed_{s}"]) - float(rast_rows[-1][f"seed_{s}"])
+            > 0.5
+        )
+        ax1.plot(
+            evals[idx_sub],
+            mat[k_idx],
+            color="#d62728" if dropped else "#1f77b4",
+            alpha=0.55 if dropped else 0.45,
+            linewidth=1.2 if dropped else 1.1,
+            linestyle="-" if dropped else "--",
+        )
+
+    ax1.plot(
+        evals[idx_sub],
+        mat.mean(axis=0),
+        color="black",
+        linewidth=2.2,
+        label="Mean best-so-far (10 runs)",
+    )
+    ax1.plot(
+        [],
+        [],
+        color="#d62728",
+        linewidth=1.5,
+        label="Post-20k abandonment drop (7 runs)",
+    )
+    ax1.plot(
+        [],
+        [],
+        color="#1f77b4",
+        linestyle="--",
+        linewidth=1.3,
+        label="No late drop (3 runs)",
+    )
+
+    for k_lat in [11, 15, 20, 29]:
+        y_lat = 0.99495906 * k_lat
+        ax1.axhline(y_lat, color="#2b2b2b", linestyle=":", linewidth=0.9, alpha=0.5)
+        ax1.text(700, y_lat + 0.55, f"0.995×{k_lat}", fontsize=7.5, color="#2b2b2b")
+
+    ax1.set_ylim(8, 52)
+    ax1.set_xlabel("Objective Evaluations")
+    ax1.set_ylabel("Best-So-Far Objective (linear scale)")
+    ax1.set_title("Rastrigin (D = 10): 0.995k Wells & Late Drops")
+    ax1.grid(True, linestyle=":", alpha=0.6)
+    ax1.legend(loc="upper right", fontsize=8.0, frameon=True)
+
+    ros30 = grouped[("rosenbrock", 30)]
+    coords_idx = np.arange(1, 31)
+    escaped_vecs = []
+    trapped_vecs = []
+    for r in ros30:
+        vec = np.array(json.loads(r["solution"]), dtype=float)
+        if float(r["final_best"]) < 22.0:
+            escaped_vecs.append(vec)
+            ax2.plot(coords_idx, vec, color="#1f77b4", alpha=0.35, linewidth=1.0)
+        else:
+            trapped_vecs.append(vec)
+            ax2.plot(coords_idx, vec, color="#d62728", alpha=0.30, linewidth=1.0)
+
+    ax2.plot(
+        coords_idx,
+        np.mean(escaped_vecs, axis=0),
+        "o-",
+        color="#1f77b4",
+        linewidth=2.0,
+        markersize=4.5,
+        label="Seeds 50, 51 (mean f = 19.77)",
+    )
+    ax2.plot(
+        coords_idx,
+        np.mean(trapped_vecs, axis=0),
+        "s-",
+        color="#d62728",
+        linewidth=2.0,
+        markersize=4.5,
+        label="8 stalled seeds (mean f = 26.70)",
+    )
+    ax2.axhline(
+        1.0,
+        color="black",
+        linestyle="--",
+        linewidth=1.3,
+        label="Optimum coordinate ($x_i^* = 1$)",
+    )
+    ax2.set_xlim(1, 30)
+    ax2.set_ylim(-0.12, 1.15)
+    ax2.set_xlabel("Coordinate Index i (1 to 30)")
+    ax2.set_ylabel("Final Coordinate Value $x_i$")
+    ax2.set_title("Rosenbrock (D = 30): Coordinate-Wave Stall")
+    ax2.grid(True, linestyle=":", alpha=0.6)
+    ax2.legend(loc="center right", fontsize=8.0, frameon=True)
+
+    rng = np.random.default_rng(42)
+    fn_order = ["sphere", "ackley", "rosenbrock", "rastrigin"]
+    fn_labels = ["Sphere", "Ackley", "Rosenbrock", "Rastrigin"]
+    fn_pos = np.arange(len(fn_order))
+
+    for idx, fn in enumerate(fn_order):
+        for dim, offset, col, marker in [
+            (10, -0.15, "#1f77b4", "o"),
+            (30, 0.15, "#d62728", "^"),
+        ]:
+            vals = [
+                math.log10(max(float(r["final_best"]), 1e-30))
+                for r in grouped[(fn, dim)]
+            ]
+            jitter = rng.normal(0.0, 0.03, size=len(vals))
+            ax3.scatter(
+                np.full(len(vals), idx + offset) + jitter,
+                vals,
+                color=col,
+                marker=marker,
+                s=30,
+                alpha=0.7,
+                label=f"D = {dim} (10 runs)" if idx == 0 else None,
+            )
+            med = float(np.median(vals))
+            ax3.hlines(
+                med,
+                idx + offset - 0.11,
+                idx + offset + 0.11,
+                colors="black",
+                linewidth=2.0,
+            )
+
+    ax3.axhline(0.0, color="black", linestyle=":", linewidth=1.0)
+    ax3.set_xticks(fn_pos)
+    ax3.set_xticklabels(fn_labels)
+    ax3.set_ylabel("Final Objective Error (log10 scale)")
+    ax3.set_xlabel("Benchmark Function")
+    ax3.set_title("Dimensionality Scaling (D = 10 vs. D = 30)")
+    ax3.grid(True, linestyle=":", alpha=0.6)
+    ax3.legend(loc="lower right", fontsize=8.0, frameon=True)
+
+    fig.tight_layout()
+
+    out_path = base / "figures" / "continuous_mechanisms.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300)
+
+    report_fig_path = (
+        REPORT_FIGURES_DIR / "ba_continuous" / "continuous_mechanisms.png"
+    )
+    if report_fig_path.parent.exists():
+        fig.savefig(report_fig_path, dpi=300)
+
+    plt.close(fig)
+    logger.info(f"Saved continuous BA mechanisms plot: {out_path}")
+    return out_path
+
+
 def generate_all_plots_bees(
     results_dir: str | Path = DEFAULT_RESULTS_DIR,
     berlin52_path: str | Path = DEFAULT_BERLIN52_PATH,
@@ -417,10 +1068,15 @@ def generate_all_plots_bees(
         "best_route_berlin52": plot_best_berlin52_route(
             tsp_path=berlin52_path, results_dir=results_dir
         ),
+        "tsp_operators_example": plot_tsp_operators_example(results_dir=results_dir),
+        "tsp_scaling_and_regimes": plot_tsp_scaling_and_regimes(
+            results_dir=results_dir
+        ),
         "convergence_rastrigin_D10": plot_rastrigin_d10_convergence(
             results_dir=results_dir
         ),
         "boxplots_D30": plot_d30_boxplots(results_dir=results_dir),
+        "continuous_mechanisms": plot_continuous_mechanisms(results_dir=results_dir),
     }
 
 
