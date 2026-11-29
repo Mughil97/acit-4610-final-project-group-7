@@ -71,6 +71,7 @@ Generated `.tex` files are written to `tex_tables/` in the repository root (giti
 .
 ├── bees_algorithm/                # Problem 1 (Bees Algorithm)
 ├── evolution_strategy/            # Problem 2 (Evolution Strategies)
+├── ai_code_metrics.py             # Standalone AI vs. human code attribution audit script
 ├── generate_tex_tables.py         # Standalone LaTeX table generator (BA + ES)
 ├── main.py
 ├── logger.py
@@ -102,15 +103,15 @@ In accordance with the ACIT4610 project guidelines, all AI-generated and AI-assi
 
 ### Attribution Breakdown (Unweighted SLOC & Weighted Contribution)
 
-Measured across all 37 non-empty project Python files using source lines of code (SLOC: non-blank, non-`#` comment lines, excluding attribution markers and empty `__init__.py` files). Because plotting, report formatting, CLI wrappers, and automated test boilerplate naturally produce high raw line counts while carrying less algorithmic weight than core optimization logic, both **raw SLOC** and **importance-weighted** totals are reported:
+Measured across all 37 non-empty project Python files using source lines of code (SLOC: non-blank, non-`#` comment lines, excluding attribution markers and empty `__init__.py` files) via [`ai_code_metrics.py`](ai_code_metrics.py) (`python ai_code_metrics.py`). Because plotting, report formatting, CLI wrappers, and automated test boilerplate naturally produce high raw line counts while carrying less algorithmic weight than core optimization logic, both **raw SLOC** and **importance-weighted** totals are reported:
 
 | Category | Weight | Files | Total SLOC | Human SLOC | AI SLOC | Human % | AI % |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Core Algorithms & Formulation** *(solvers, problem models, objective/covariance math, constraint repair, configs, `main.py`)* | 60% | 15 | 957 | 917 | 40 | 95.8% | 4.2% |
 | **Runners, CLI & Logging** *(batch/single-run orchestration, argparse CLIs, logger)* | 15% | 4 | 761 | 439 | 322 | 57.7% | 42.3% |
 | **Testing & Verification** *(automated pytest unit and regression suites)* | 15% | 8 | 1,207 | 251 | 956 | 20.8% | 79.2% |
-| **Plotting, Reporting & Utilities** *(Matplotlib figures, CSV/Markdown/LaTeX tables, validators, parsers, tuning helpers)* | 10% | 10 | 2,178 | 0 | 2,178 | 0.0% | 100.0% |
-| **Unweighted Total (Raw SLOC)** | — | **37** | **5,103** | **1,607** | **3,496** | **31.5%** | **68.5%** |
+| **Plotting, Reporting & Utilities** *(Matplotlib figures, CSV/Markdown/LaTeX tables, validators, parsers, tuning helpers)* | 10% | 10 | 2,769 | 0 | 2,769 | 0.0% | 100.0% |
+| **Unweighted Total (Raw SLOC)** | — | **37** | **5,694** | **1,607** | **4,087** | **28.2%** | **71.8%** |
 | **Weighted Contribution Total** | **100%** | **37** | — | — | — | **69.3%** | **30.7%** |
 
 ### Category × Subproject Matrix (AI SLOC / Total SLOC)
@@ -120,4 +121,4 @@ Measured across all 37 non-empty project Python files using source lines of code
 | **Core Algorithms & Formulation** | `0 / 366` (0.0%) | `40 / 568` (7.0%) | `0 / 23` (0.0%) |
 | **Runners, CLI & Logging** | `178 / 313` (56.9%) | `108 / 412` (26.2%) | `36 / 36` (100.0%) |
 | **Testing & Verification** | `556 / 807` (68.9%) | `400 / 400` (100.0%) | — |
-| **Plotting, Reporting & Utilities** | `1,271 / 1,271` (100.0%) | `591 / 591` (100.0%) | `316 / 316` (100.0%) |
+| **Plotting, Reporting & Utilities** | `1,862 / 1,862` (100.0%) | `591 / 591` (100.0%) | `316 / 316` (100.0%) |
