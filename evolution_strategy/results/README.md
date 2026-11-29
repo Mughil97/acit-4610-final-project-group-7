@@ -7,7 +7,8 @@ This directory stores all raw per-run outputs, evaluation-by-evaluation converge
 ```text
 results/
 ├── es_summary_45_cases.csv     # Consolidated 45-case statistics (5 datasets × 3 alphas × 3 variants)
-├── figures/                    # Convergence and comparison figures (PNG/PDF)
+├── diagnostics_port5_alpha050.csv  # Values behind the diagnostic figures (from python -m evolution_strategy.plots.diagnostics)
+├── figures/                    # Convergence, comparison and diagnostic figures (PNG/PDF)
 └── <dataset>_alpha<alpha>_<variant>_e30000_r10/  # 45 completed case directories (450 seeded runs)
     ├── summary.csv             # Case-level variance/feasibility/runtime summary & best weight vector
     ├── runs.csv                # All 10 per-seed outcomes (seeds 0..9) including full weight vectors
@@ -23,5 +24,6 @@ Run from the repository root:
 ```bash
 python -m evolution_strategy.build_summary
 python -m evolution_strategy.plot_results
+python -m evolution_strategy.plots.diagnostics   # re-runs the 30 port5_alpha050 seeds, about 3 minutes
 python generate_tex_tables.py
 ```

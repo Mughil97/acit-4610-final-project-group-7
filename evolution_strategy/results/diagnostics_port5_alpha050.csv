@@ -1,0 +1,4 @@
+variant,seeds,success_rate_mean,final_sigma_median,population_best_worse_generations,generations,max_gap_to_archive_percent,return_repair_rate_median
+one_plus_one,10,0.19372645754858495,1.869867933355217e-08,,,,0.0028833333333333332
+ten_plus_seventy,10,,0.005844511621667507,0,4280,0.0,0.8711666666666666
+ten_comma_seventy,10,,0.000957728810090033,1989,4280,31.55203813444667,0.7176499999999999

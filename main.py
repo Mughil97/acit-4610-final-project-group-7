@@ -5,6 +5,11 @@ from bees_algorithm.utils.writer import ExperimentWriter
 from evolution_strategy.build_summary import summarize_all_es
 from evolution_strategy.optimise import optimise_es
 from evolution_strategy.plot_results import generate_all_plots_es
+
+# AI Assisted
+from evolution_strategy.plots.diagnostics import generate_es_diagnostic_plots
+
+# End AI Assisted
 from logger import get_logger
 
 if __name__ == "__main__":
@@ -23,4 +28,5 @@ if __name__ == "__main__":
     optimise_es()
     summarize_all_es()
     generate_all_plots_es()
+    generate_es_diagnostic_plots()
     logger.info("************************ Experiment Ended *****************")
