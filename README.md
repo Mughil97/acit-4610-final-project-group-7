@@ -103,22 +103,22 @@ In accordance with the ACIT4610 project guidelines, all AI-generated and AI-assi
 
 ### Attribution Breakdown (Unweighted SLOC & Weighted Contribution)
 
-Measured across all 37 non-empty project Python files using source lines of code (SLOC: non-blank, non-`#` comment lines, excluding attribution markers and empty `__init__.py` files) via [`ai_code_metrics.py`](ai_code_metrics.py) (`python ai_code_metrics.py`). Because plotting, report formatting, CLI wrappers, and automated test boilerplate naturally produce high raw line counts while carrying less algorithmic weight than core optimization logic, both **raw SLOC** and **importance-weighted** totals are reported:
+Measured across all 39 non-empty project Python files using source lines of code (SLOC: non-blank, non-`#` comment lines, excluding attribution markers and empty `__init__.py` files) via [`ai_code_metrics.py`](ai_code_metrics.py) (`python ai_code_metrics.py`). Because plotting, report formatting, CLI wrappers, and automated test boilerplate naturally produce high raw line counts while carrying less algorithmic weight than core optimization logic, both **raw SLOC** and **importance-weighted** totals are reported:
 
 | Category | Weight | Files | Total SLOC | Human SLOC | AI SLOC | Human % | AI % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Core Algorithms & Formulation** *(solvers, problem models, objective/covariance math, constraint repair, configs, `main.py`)* | 60% | 15 | 957 | 917 | 40 | 95.8% | 4.2% |
+| **Core Algorithms & Formulation** *(solvers, problem models, objective/covariance math, constraint repair, configs, `main.py`)* | 60% | 15 | 959 | 918 | 41 | 95.7% | 4.3% |
 | **Runners, CLI & Logging** *(batch/single-run orchestration, argparse CLIs, logger)* | 15% | 4 | 761 | 439 | 322 | 57.7% | 42.3% |
-| **Testing & Verification** *(automated pytest unit and regression suites)* | 15% | 8 | 1,207 | 251 | 956 | 20.8% | 79.2% |
-| **Plotting, Reporting & Utilities** *(Matplotlib figures, CSV/Markdown/LaTeX tables, validators, parsers, tuning helpers)* | 10% | 10 | 2,769 | 0 | 2,769 | 0.0% | 100.0% |
-| **Unweighted Total (Raw SLOC)** | — | **37** | **5,694** | **1,607** | **4,087** | **28.2%** | **71.8%** |
-| **Weighted Contribution Total** | **100%** | **37** | — | — | — | **69.3%** | **30.7%** |
+| **Testing & Verification** *(automated pytest unit and regression suites)* | 15% | 9 | 1,280 | 251 | 1,029 | 19.6% | 80.4% |
+| **Plotting, Reporting & Utilities** *(Matplotlib figures, CSV/Markdown/LaTeX tables, validators, parsers, tuning helpers)* | 10% | 11 | 3,063 | 0 | 3,063 | 0.0% | 100.0% |
+| **Unweighted Total (Raw SLOC)** | — | **39** | **6,063** | **1,608** | **4,455** | **26.5%** | **73.5%** |
+| **Weighted Contribution Total** | **100%** | **39** | — | — | — | **69.0%** | **31.0%** |
 
 ### Category × Subproject Matrix (AI SLOC / Total SLOC)
 
 | Category | Problem 1 (BA) | Problem 2 (ES) | Shared / Root |
 |---|---:|---:|---:|
-| **Core Algorithms & Formulation** | `0 / 366` (0.0%) | `40 / 568` (7.0%) | `0 / 23` (0.0%) |
+| **Core Algorithms & Formulation** | `0 / 366` (0.0%) | `40 / 568` (7.0%) | `1 / 25` (4.0%) |
 | **Runners, CLI & Logging** | `178 / 313` (56.9%) | `108 / 412` (26.2%) | `36 / 36` (100.0%) |
-| **Testing & Verification** | `556 / 807` (68.9%) | `400 / 400` (100.0%) | — |
-| **Plotting, Reporting & Utilities** | `1,862 / 1,862` (100.0%) | `591 / 591` (100.0%) | `316 / 316` (100.0%) |
+| **Testing & Verification** | `556 / 807` (68.9%) | `473 / 473` (100.0%) | — |
+| **Plotting, Reporting & Utilities** | `1,854 / 1,854` (100.0%) | `893 / 893` (100.0%) | `316 / 316` (100.0%) |

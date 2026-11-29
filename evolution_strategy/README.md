@@ -110,7 +110,7 @@ Running the root entry point executes both Problem 1 (Bees Algorithm) and Proble
 python main.py
 ```
 
-For Problem 2, `main.py` calls `optimise_es()`, `summarize_all_es()`, and `generate_all_plots_es()`. Every run recomputes and overwrites all 45 cases directly under `evolution_strategy/results/`, rebuilds the consolidated summary CSV, and regenerates the required plots.
+For Problem 2, `main.py` calls `optimise_es()`, `summarize_all_es()`, `generate_all_plots_es()`, and `generate_es_diagnostic_plots()`. Every run recomputes and overwrites all 45 cases directly under `evolution_strategy/results/`, rebuilds the consolidated summary CSV, and regenerates the required plots and the diagnostic figures.
 
 ### Individual commands
 
@@ -150,7 +150,19 @@ python -m evolution_strategy.plot_results
 
 # Comparison plots only (mean variance, runtime, and port5 alpha=0.50 boxplot; PNG + PDF)
 python -m evolution_strategy.plot_comparisons
+
+# Diagnostic figures (re-runs the 30 port5_alpha050 seeds, about 3 minutes; PNG + PDF)
+python -m evolution_strategy.plots.diagnostics
 ```
+
+The saved runs record only the archive best-so-far variance. `plots/diagnostics.py` runs the 30 `port5_alpha050` runs again with the same seeds and read-only hooks that record the step sizes, the best variance of the current parent population, and whether the return repair was needed. The hooks draw no random numbers, so each re-run reproduces the saved run; every re-run history is checked against the saved `run_histories.csv` and a difference stops the script. The values behind the figures are written to `results/diagnostics_port5_alpha050.csv` (per variant: success rate, final step size, generations where the population best got worse, maximum gap to the archive best, return-repair rate).
+
+| Figure | Content |
+|---|---|
+| `step_size_port5_alpha050_full` | Step size during the run; (1+1)-ES success rate per 1,000 trials |
+| `population_vs_archive_port5_alpha050_full` | Current population best vs. archive best for (10+70)-ES and (10,70)-ES |
+| `repair_and_portfolios_full` | Share of evaluations needing return repair; share of assets held by the final portfolios of all 450 runs |
+| `improvement_by_dataset_full` | Mean-variance reduction vs. (1+1)-ES per dataset |
 
 ## Experimental protocol and saved outputs
 
@@ -209,3 +221,4 @@ evolution_strategy/
 | `build_summary.py` | Consolidated 45-case summary builder (`summarize_all_es`) |
 | `plot_results.py` | `port5_alpha050` convergence plot and unified plot entry point (`generate_all_plots_es`) |
 | `plot_comparisons.py` | Mean-variance, runtime, and per-seed boxplot comparisons |
+| `plots/diagnostics.py` | Diagnostic figures: step size, population vs. archive best, repair rate, improvement per dataset |
