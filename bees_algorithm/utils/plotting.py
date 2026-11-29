@@ -839,14 +839,6 @@ def plot_d30_boxplots(
         fontweight="bold",
         y=0.98,
     )
-    fig.text(
-        0.5,
-        0.01,
-        "Figure: Boxplots of final best objective values across 10 independent seeds at D = 30 (30,000 evaluations per run).",
-        ha="center",
-        fontsize=9,
-        style="italic",
-    )
     fig.tight_layout(rect=(0.0, 0.03, 1.0, 0.95))
 
     out_path = base / "figures" / "boxplots_D30.png"
